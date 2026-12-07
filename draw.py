@@ -1,25 +1,15 @@
-"""Render the 7 December 2026 newspaper front page to entry.png.
-
-Run once at build time (Pillow is available here, not in the
-grader). The bundled entry.png is what main.py copies to /output.
-Layout: masthead, one lead story with an illustration, four small
-stories in a grid, and a bottom ticker band. 1024x1024.
-"""
-
 from PIL import Image, ImageDraw, ImageFont
 
 W = H = 1024
-PAPER = (247, 243, 232)
-INK = (20, 20, 20)
-RED = (176, 42, 32)
-NAVY = (29, 58, 95)
-SEA = (62, 110, 150)
-SAND = (222, 205, 165)
-GREY = (90, 90, 90)
-WHITE = (255, 255, 255)
+PAPER = (247, 243, 234)
+INK = (24, 24, 28)
+MUTED = (92, 90, 86)
+ACCENT = (160, 32, 28)
+SKY = (38, 52, 84)
+FLAME = (232, 116, 36)
 
-SERIF_B = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
-SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"
+SERIF_B = "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf"
+SERIF = "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf"
 SANS_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 
@@ -29,179 +19,120 @@ def font(path, size):
 
 
 def wrap(draw, text, fnt, max_w):
-    words = text.split()
-    lines, cur = [], ""
-    for word in words:
-        trial = (cur + " " + word).strip()
+    words, lines, cur = text.split(), [], ""
+    for w in words:
+        trial = (cur + " " + w).strip()
         if draw.textlength(trial, font=fnt) <= max_w:
             cur = trial
         else:
             lines.append(cur)
-            cur = word
+            cur = w
     if cur:
         lines.append(cur)
     return lines
 
 
-def text_block(draw, x, y, text, fnt, max_w, leading, fill=INK):
+def text_block(draw, xy, text, fnt, max_w, fill=INK, leading=6):
+    x, y = xy
     for line in wrap(draw, text, fnt, max_w):
         draw.text((x, y), line, font=fnt, fill=fill)
-        y += leading
+        y += fnt.size + leading
     return y
 
 
-def tanker(draw, x, y, s, burning):
-    hull = [(x, y), (x + 150 * s, y), (x + 138 * s, y + 22 * s), (x + 12 * s, y + 22 * s)]
-    draw.polygon(hull, fill=(40, 40, 48))
-    draw.rectangle([x + 18 * s, y - 16 * s, x + 58 * s, y], fill=(70, 70, 80))
-    draw.rectangle([x + 100 * s, y - 24 * s, x + 128 * s, y], fill=(70, 70, 80))
-    if burning:
-        for dx, dy, r in [(70, -34, 16), (88, -46, 12), (56, -44, 10)]:
-            draw.ellipse([x + (dx - r) * s, y + (dy - r) * s, x + (dx + r) * s, y + (dy + r) * s], fill=(232, 116, 32))
-        draw.ellipse([x + 62 * s, y - 52 * s, x + 82 * s, y - 34 * s], fill=(250, 190, 60))
+def rule(draw, y, x0=40, x1=984, w=2, fill=INK):
+    draw.line([(x0, y), (x1, y)], fill=fill, width=w)
 
 
-def mine(draw, cx, cy, r):
-    draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(30, 30, 30))
-    for dx, dy in [(0, -1), (0, 1), (-1, 0), (1, 0), (-1, -1), (1, 1), (-1, 1), (1, -1)]:
-        draw.line([cx, cy, cx + dx * (r + 7), cy + dy * (r + 7)], fill=(30, 30, 30), width=3)
+def draw_lead_scene(draw, box):
+    x0, y0, x1, y1 = box
+    draw.rectangle(box, fill=SKY)
+    base = y1
+    towers = [(x0 + 30, 120), (x0 + 110, 190), (x0 + 205, 150), (x0 + 410, 165),
+              (x0 + 500, 200), (x0 + 600, 130), (x0 + 690, 175), (x0 + 790, 120)]
+    for tx, th in towers:
+        draw.rectangle([tx, base - th, tx + 62, base], fill=(18, 24, 40))
+        for wy in range(base - th + 12, base - 10, 18):
+            for wx in range(tx + 8, tx + 54, 14):
+                if (wx * 7 + wy * 3) % 5:
+                    draw.rectangle([wx, wy, wx + 6, wy + 8], fill=(240, 210, 120))
+    cx = x0 + 330
+    draw.polygon([(cx - 60, base), (cx, base - 185), (cx + 60, base)], fill=(28, 38, 62))
+    draw.ellipse([cx - 13, base - 130, cx + 13, base - 104], fill=(250, 205, 90))
+    dx, dy = cx + 140, y0 + 46
+    draw.line([(dx - 50, dy + 22), (cx + 16, base - 118)], fill=(200, 200, 210), width=3)
+    draw.ellipse([dx - 12, dy - 7, dx + 12, dy + 7], fill=(220, 220, 225))
+    for r, col in [(30, FLAME), (20, (245, 170, 60)), (11, (252, 225, 140))]:
+        draw.ellipse([cx + 3 - r, base - 124 - r, cx + 3 + r, base - 124 + r], fill=col)
+    draw.rectangle([x0, base - 46, x1, base], fill=(20, 60, 92))
+    for sx in (x0 + 90, x1 - 190):
+        draw.rectangle([sx, base - 58, sx + 110, base - 40], fill=(12, 16, 24))
+        draw.polygon([(sx + 40, base - 58), (sx + 58, base - 96), (sx + 76, base - 58)], fill=FLAME)
+    draw.text((x0 + 14, y0 + 10), "RIYADH  /  STRAIT OF HORMUZ", font=font(SANS_B, 20), fill=(235, 238, 245))
 
 
-def jet(draw, x, y, s):
-    body = [(x, y), (x + 120 * s, y - 8 * s), (x + 150 * s, y), (x + 120 * s, y + 8 * s), (x + 40 * s, y + 8 * s)]
-    draw.polygon(body, fill=(60, 64, 74))
-    draw.polygon([(x + 55 * s, y + 4 * s), (x + 85 * s, y + 4 * s), (x + 70 * s, y + 30 * s)], fill=(60, 64, 74))
-    draw.polygon([(x + 8 * s, y - 4 * s), (x + 26 * s, y - 4 * s), (x + 14 * s, y - 22 * s)], fill=(60, 64, 74))
-
-
-def illustration(draw):
-    x0, y0, x1, y1 = 566, 216, 980, 452
-    draw.rectangle([x0, y0, x1, y1], fill=(196, 220, 238), outline=INK, width=3)
-    # land masses top-left and bottom-right, sea channel between
-    draw.polygon([(x0, y0), (x0 + 190, y0), (x0 + 120, y0 + 110), (x0, y0 + 150)], fill=SAND)
-    draw.polygon([(x1, y1), (x1 - 200, y1), (x1 - 120, y1 - 110), (x1, y1 - 150)], fill=SAND)
-    draw.text((x0 + 16, y0 + 12), "IRAN", font=font(SANS_B, 17), fill=GREY)
-    draw.text((x1 - 80, y1 - 128), "OMAN", font=font(SANS_B, 17), fill=GREY)
-    draw.text((x0 + 92, y0 + 100), "STRAIT OF HORMUZ", font=font(SANS_B, 16), fill=NAVY)
-    tanker(draw, x0 + 60, y0 + 150, 1.0, True)
-    tanker(draw, x0 + 240, y0 + 178, 0.8, True)
-    mine(draw, x0 + 96, y0 + 188, 9)
-    mine(draw, x0 + 300, y0 + 148, 8)
-    mine(draw, x0 + 200, y0 + 200, 7)
-    jet(draw, x0 + 230, y0 + 44, 0.9)
-    # parachute under the jet
-    px, py = x0 + 300, y0 + 92
-    draw.arc([px - 22, py - 14, px + 22, py + 18], start=180, end=360, fill=RED, width=4)
-    draw.line([px - 20, py, px, py + 20], fill=RED, width=2)
-    draw.line([px + 20, py, px, py + 20], fill=RED, width=2)
-    draw.ellipse([px - 4, py + 18, px + 4, py + 30], fill=INK)
-    draw.rectangle([x0 + 4, y1 - 44, x1 - 4, y1 - 4], fill=PAPER)
-    draw.text((x0 + 10, y1 - 40), "Two tankers burn after mine strikes;", font=font(SANS, 15), fill=INK)
-    draw.text((x0 + 10, y1 - 21), "an F-16 pilot ejects nearby and is rescued.", font=font(SANS, 15), fill=INK)
-
-
-def small_story(draw, x, y, w, kicker, headline, body, icon):
-    draw.text((x, y), kicker, font=font(SANS_B, 17), fill=RED)
-    hy = text_block(draw, x, y + 24, headline, font(SERIF_B, 25), w - 64, 29)
-    text_block(draw, x, hy + 4, body, font(SANS, 18), w, 23)
-    ix, iy = x + w - 52, y + 6
-    if icon == "cross":
-        draw.rectangle([ix + 16, iy, ix + 28, iy + 44], fill=RED)
-        draw.rectangle([ix, iy + 16, ix + 44, iy + 28], fill=RED)
-    elif icon == "flame":
-        draw.ellipse([ix + 8, iy + 10, ix + 36, iy + 44], fill=(232, 116, 32))
-        draw.ellipse([ix + 16, iy + 22, ix + 28, iy + 42], fill=(250, 190, 60))
-    elif icon == "marble":
-        draw.ellipse([ix + 6, iy + 6, ix + 38, iy + 38], fill=NAVY)
-        draw.ellipse([ix + 14, iy + 12, ix + 24, iy + 22], fill=WHITE)
-    elif icon == "burst":
-        for dx, dy in [(22, 2), (40, 12), (42, 32), (22, 42), (4, 32), (2, 12)]:
-            draw.line([ix + 22, iy + 22, ix + dx, iy + dy], fill=RED, width=4)
-        draw.ellipse([ix + 15, iy + 15, ix + 29, iy + 29], fill=RED)
+def small_story(draw, x, y, w, kicker, head, body):
+    draw.text((x, y), kicker, font=font(SANS_B, 17), fill=ACCENT)
+    y += 24
+    y = text_block(draw, (x, y), head, font(SERIF_B, 27), w, leading=3)
+    y += 4
+    y = text_block(draw, (x, y), body, font(SERIF, 19), w, fill=(52, 52, 56), leading=4)
+    return y
 
 
 def main():
     img = Image.new("RGB", (W, H), PAPER)
     d = ImageDraw.Draw(img)
 
-    # masthead
-    title = "THE WORLD DAILY"
-    tf = font(SERIF_B, 66)
-    tw = d.textlength(title, font=tf)
-    d.text(((W - tw) / 2, 26), title, font=tf, fill=INK)
-    sub = "MONDAY 7 DECEMBER 2026  ·  WORLD EDITION  ·  ONE DAY, ONE PAGE"
-    sf = font(SANS_B, 21)
-    sw = d.textlength(sub, font=sf)
-    d.text(((W - sw) / 2, 104), sub, font=sf, fill=GREY)
-    d.line([44, 136, 980, 136], fill=INK, width=4)
-    d.line([44, 144, 980, 144], fill=INK, width=1)
+    d.text((40, 26), "THE WORLD TODAY", font=font(SERIF_B, 64), fill=INK)
+    d.text((742, 44), "MONDAY", font=font(SANS_B, 24), fill=INK)
+    d.text((742, 74), "7 DEC 2026", font=font(SANS_B, 24), fill=ACCENT)
+    rule(d, 108, w=4)
+    d.text((40, 118), "One image for the day's news  -  Vol. 1  -  All the wires, none of the noise",
+           font=font(SANS, 18), fill=MUTED)
+    rule(d, 148, w=2)
 
-    # lead story
-    d.text((44, 158), "STRAIT OF HORMUZ — MIDDLE EAST", font=font(SANS_B, 19), fill=RED)
-    d.text((44, 182), "Tankers Mined in", font=font(SERIF_B, 46), fill=INK)
-    d.text((44, 232), "Hormuz; U.S. F-16", font=font(SERIF_B, 46), fill=INK)
-    d.text((44, 282), "Down Nearby", font=font(SERIF_B, 46), fill=INK)
-    lead = (
-        "Iran said two tankers caught fire after striking mines in the "
-        "Strait of Hormuz, the chokepoint for a fifth of the world's "
-        "oil. Hours later a U.S. F-16 crashed nearby after another "
-        "U.S. aircraft targeted it by mistake; the pilot was rescued. "
-        "Shipping slowed as navies warned of more mines."
-    )
-    y = text_block(d, 44, 338, lead, font(SANS, 19), 496, 23)
-    d.rectangle([44, 478, 540, 536], outline=NAVY, width=2)
-    d.text((56, 487), "AT A GLANCE: 2 tankers burning · 1 jet lost · pilot safe", font=font(SANS_B, 16), fill=NAVY)
-    d.text((56, 508), "Oil route at risk: ~20% of world supply", font=font(SANS, 17), fill=INK)
-    illustration(d)
+    y = text_block(d, (40, 162), "Drone Hits Riyadh Tower as Tankers Burn in Hormuz",
+                   font(SERIF_B, 52), 944, leading=4)
+    y = text_block(d, (40, y + 2),
+                   "Houthi claim strikes the capital's skyline while two tankers catch fire on mines "
+                   "in the strait, and leaders in Doha warn the region is sliding faster than diplomacy.",
+                   font(SERIF, 23), 944, fill=(52, 52, 56), leading=5)
 
-    d.line([44, 548, 980, 548], fill=INK, width=3)
+    draw_lead_scene(d, (40, y + 14, 984, y + 224))
+    cap_y = y + 238
+    d.text((40, cap_y), "The Faisaliah tower under a night sky; below, the strait where the tankers burned.",
+           font=font(SANS, 16), fill=MUTED)
+    d.rectangle([40, cap_y + 22, 168, cap_y + 24], fill=ACCENT)
 
-    # four small stories, 2x2
-    small_story(
-        d, 44, 562, 452, "GAZA — ISRAEL",
-        "Strike kills Hamas military chief",
-        "An Israeli airstrike killed Hamas's military chief and three senior commanders in Gaza. Eisenkot says he can form a government.",
-        "burst",
-    )
-    small_story(
-        d, 528, 562, 452, "DR CONGO — HEALTH",
-        "Fighting derails Ebola response",
-        "Deadly fighting halted Ebola work in eastern Congo. The WHO said two men carrying response supplies were killed in an armed attack.",
-        "cross",
-    )
-    d.line([44, 726, 980, 726], fill=GREY, width=1)
-    small_story(
-        d, 44, 738, 452, "CHINA — FUJIAN",
-        "Tunnel fire kills 26 people",
-        "A truck fire inside a highway tunnel in Fujian province killed 26 people, officials said. Investigators are examining how the blaze trapped vehicles.",
-        "flame",
-    )
-    small_story(
-        d, 528, 738, 452, "GAMBIA — ELECTION",
-        "Barrow wins third term",
-        "President Adama Barrow clinched a third term in Gambia's presidential vote, cast with marbles dropped into drums instead of paper ballots.",
-        "marble",
-    )
+    grid_y = cap_y + 34
+    rule(d, grid_y)
+    col_w = 452
+    small_story(d, 40, grid_y + 14, col_w, "SPACE",
+                "China Tests a Weapon in Orbit",
+                "Beijing used a space-based system to intercept a missile launched from the surface, "
+                "a top U.S. officer said, calling the first such use a veil lifted on space warfare.")
+    small_story(d, 532, grid_y + 14, col_w, "CHINA",
+                "Tunnel Fire Kills 26",
+                "A truck fire inside a highway tunnel in Fujian killed 26 people, state media reported, "
+                "the deadliest road-tunnel blaze in decades. An investigation has begun.")
+    row2 = grid_y + 172
+    small_story(d, 40, row2, col_w, "UNITED STATES",
+                "Schumer to Bow Out in 2028",
+                "Senate Democratic leader Chuck Schumer said he will not seek reelection in 2028, "
+                "setting up a rare open contest for his New York seat.")
+    small_story(d, 532, row2, col_w, "AFRICA / SCIENCE",
+                "Barrow Wins a Third Term",
+                "Gambia's Barrow clinched a third presidential term, while China's Tianwen-2 "
+                "collected its asteroid sample from Kamo'oalewa.")
 
-    # bottom band
-    d.rectangle([44, 890, 980, 990], fill=NAVY)
-    d.text((60, 898), "ALSO TODAY", font=font(SANS_B, 19), fill=(250, 210, 90))
-    band = [
-        "Bitcoin rebounds 6% to ~$47,000 near a 3-year low  ·  Man City ruling: leaders knew of revenue scheme",
-        "U.S. swimmers set world records in all 9 relays  ·  Meta removes 1.5M teen accounts under Australia ban",
-        "Nigeria attack toll reaches 80  ·  Russian strikes wound 24 in Zaporizhzhia  ·  Pakistan mine attack kills 16",
-    ]
-    by = 924
-    for line in band:
-        d.text((60, by), line, font=font(SANS, 16), fill=WHITE)
-        by += 20
-
-    foot = "The World Daily — Monday 7 December 2026"
-    ff = font(SANS, 15)
-    d.text(((W - d.textlength(foot, font=ff)) / 2, 996), foot, font=ff, fill=GREY)
+    band_y = 936
+    d.rectangle([0, band_y, W, H], fill=INK)
+    band = ("ALSO TODAY:  Arkansas tornado injures dozens  -  Zaporizhzhia power restored after truce  -  "
+            "Eisenkot bids to unseat Netanyahu  -  Gukesh draws again in Geneva")
+    text_block(d, (40, band_y + 14), band, font(SANS_B, 19), 944, fill=(240, 238, 230), leading=4)
 
     img.save("entry.png", optimize=True)
-    print("wrote entry.png")
 
 
 if __name__ == "__main__":
